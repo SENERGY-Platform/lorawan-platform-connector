@@ -316,12 +316,20 @@ func (c *Controller) getOrCreateChirpstackUserId(ctx context.Context, email stri
 	return userCreateResp.GetId(), err
 }
 
+// getOrCreateChirpstackTenantId returns the id of the tenant named email and
+// creates it if there is none. Calls for the same email run one at a time: two
+// concurrent calls both found no tenant and both created one, and from then on
+// every lookup failed with "found multiple tenants". The lock only holds within
+// this process, which is enough for the single replica the connector runs as.
 func (c *Controller) getOrCreateChirpstackTenantId(ctx context.Context, email string, userid string) (string, error) {
-	tenantResp, err := c.chirpTenant.List(ctx, &api.ListTenantsRequest{Search: email, Limit: 2})
+	lock, _ := c.tenantLocks.LoadOrStore(strings.ToLower(email), &sync.Mutex{})
+	lock.(*sync.Mutex).Lock()
+	defer lock.(*sync.Mutex).Unlock()
+
+	tenants, err := c.chirpstackTenantsNamed(ctx, email)
 	if err != nil {
 		return "", err
 	}
-	tenants := tenantResp.GetResult()
 	if len(tenants) == 0 {
 		tenant, err := c.createTenant(ctx, email, userid)
 		if err != nil {
@@ -329,7 +337,11 @@ func (c *Controller) getOrCreateChirpstackTenantId(ctx context.Context, email st
 		}
 		return tenant.Id, nil
 	} else if len(tenants) > 1 {
-		log.Logger.Error("found multiple tenants", "email", email)
+		ids := []string{}
+		for _, tenant := range tenants {
+			ids = append(ids, tenant.Id)
+		}
+		log.Logger.Error("found multiple tenants", "email", email, "tenant_ids", ids)
 		return "", fmt.Errorf("found multiple tenants")
 	} else if c.config.UpdateTenants {
 		t := prepareTenant(email, userid)
@@ -342,6 +354,28 @@ func (c *Controller) getOrCreateChirpstackTenantId(ctx context.Context, email st
 	}
 	return tenants[0].Id, nil
 
+}
+
+// chirpstackTenantsNamed returns the tenants named email, ignoring case. The
+// search of ChirpStack matches substrings (name ILIKE '%search%'), so it also
+// returns the tenant of everyone whose email contains this one; DeleteUser would
+// have deleted that tenant when the user's own was missing.
+func (c *Controller) chirpstackTenantsNamed(ctx context.Context, email string) (result []*api.TenantListItem, err error) {
+	const limit = 100
+	for offset := uint32(0); ; offset += limit {
+		resp, err := c.chirpTenant.List(ctx, &api.ListTenantsRequest{Search: email, Limit: limit, Offset: offset})
+		if err != nil {
+			return nil, err
+		}
+		for _, tenant := range resp.GetResult() {
+			if strings.EqualFold(tenant.Name, email) {
+				result = append(result, tenant)
+			}
+		}
+		if len(resp.GetResult()) < limit {
+			return result, nil
+		}
+	}
 }
 
 func (c *Controller) getOrCreateChirpstackAppId(ctx context.Context, tenantId string) (string, error) {

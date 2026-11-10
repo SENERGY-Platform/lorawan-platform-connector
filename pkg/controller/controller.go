@@ -48,6 +48,7 @@ type Controller struct {
 	connector          *platform_connector_lib.Connector
 	deviceRepo         device_repo.Interface
 	rdb                *redis.Client
+	tenantLocks        sync.Map // lowercase email -> *sync.Mutex, see getOrCreateChirpstackTenantId
 }
 
 func New(config configuration.Config, ctx context.Context) (*Controller, error) {
