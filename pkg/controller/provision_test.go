@@ -27,6 +27,8 @@ import (
 	"testing"
 
 	"github.com/Nerzal/gocloak/v13"
+	"github.com/chirpstack/chirpstack/api/go/v4/api"
+	"google.golang.org/grpc"
 )
 
 // fakeKeycloakUsers answers the users endpoint of the master realm like keycloak
@@ -120,5 +122,39 @@ func TestKeycloakUserExists(t *testing.T) {
 		if exists != expected {
 			t.Error(email, exists)
 		}
+	}
+}
+
+// fakeChirpUsers holds no users and records the password of every user created,
+// rejecting it the way ChirpStack does
+type fakeChirpUsers struct {
+	api.UserServiceClient
+	passwords []string
+}
+
+func (f *fakeChirpUsers) List(context.Context, *api.ListUsersRequest, ...grpc.CallOption) (*api.ListUsersResponse, error) {
+	return &api.ListUsersResponse{}, nil
+}
+
+func (f *fakeChirpUsers) Create(_ context.Context, in *api.CreateUserRequest, _ ...grpc.CallOption) (*api.CreateUserResponse, error) {
+	if len(in.Password) < 8 || len(in.Password) > 128 {
+		return nil, fmt.Errorf("Password must be at least 8 characters")
+	}
+	f.passwords = append(f.passwords, in.Password)
+	return &api.CreateUserResponse{Id: strconv.Itoa(len(f.passwords))}, nil
+}
+
+// ChirpStack rejects a user created without a password, so every keycloak user
+// that had never logged in to ChirpStack failed to provision
+func TestCreateChirpstackUserSetsRandomPassword(t *testing.T) {
+	users := &fakeChirpUsers{}
+	c := &Controller{chirpUserClient: users}
+	for _, email := range []string{"anna@example.com", "johanna@example.com"} {
+		if _, err := c.getOrCreateChirpstackUserId(context.Background(), email); err != nil {
+			t.Fatal(email, err)
+		}
+	}
+	if len(users.passwords) != 2 || users.passwords[0] == users.passwords[1] {
+		t.Fatal(users.passwords)
 	}
 }

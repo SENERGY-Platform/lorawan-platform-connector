@@ -18,6 +18,7 @@ package controller
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"slices"
@@ -304,6 +305,10 @@ func (c *Controller) getOrCreateChirpstackUserId(ctx context.Context, email stri
 			IsAdmin:  false,
 			Note:     "Created by lorawan-platform-connector",
 		},
+		// ChirpStack rejects a password shorter than 8 characters, an empty one
+		// included. Users log in through keycloak, so the password is random and
+		// discarded: nobody can use it to log in.
+		Password: rand.Text(),
 	})
 	if err != nil {
 		return "", err
