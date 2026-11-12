@@ -25,6 +25,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -92,9 +93,9 @@ func (c *Controller) SyncGateway(ctx context.Context, hub *models.Hub) error {
 			Value:  "true",
 			Origin: model.AttributeOrigin,
 		}, hub) {
-			_, err, _ := c.deviceRepo.SetHub("Bearer "+c.accessToken(), *hub, device_repo.HubUpdateOptions{})
+			err := c.setHub(hub, "unable to update hub (duplicate)")
 			if err != nil {
-				return errors.Join(fmt.Errorf("unable to update hub (duplicate)"), err)
+				return err
 			}
 		}
 		return nil
@@ -110,9 +111,9 @@ func (c *Controller) SyncGateway(ctx context.Context, hub *models.Hub) error {
 	update := fillHubAttributes(gw, hub)
 	update = c.linkHubDevices(ctx, gw, hub) || update // careful: lazy eval!
 	if update {
-		_, err, _ := c.deviceRepo.SetHub("Bearer "+c.accessToken(), *hub, device_repo.HubUpdateOptions{})
+		err := c.setHub(hub, "unable to update hub (attributes & device link)")
 		if err != nil {
-			return errors.Join(fmt.Errorf("unable to update hub (attributes & device link)"), err)
+			return err
 		}
 	}
 
@@ -524,6 +525,27 @@ func (c *Controller) linkHubDevices(ctx context.Context, gateway *api.Gateway, h
 	updated := !slices.Equal(hub.DeviceLocalIds, localIds)
 	hub.DeviceLocalIds = localIds
 	return updated
+}
+
+// setHub writes the hub to the device repository. A 400 naming unknown device ids means the
+// hub snapshot references a device that is already gone; a redelivery cannot fix that and the
+// next hub event carries the current device list, so it is not an error. Any other 400 is.
+func (c *Controller) setHub(hub *models.Hub, errMsg string) error {
+	_, err, code := c.deviceRepo.SetHub("Bearer "+c.accessToken(), *hub, device_repo.HubUpdateOptions{})
+	if err == nil {
+		return nil
+	}
+	if code == http.StatusBadRequest && isStaleHubDeviceError(err) {
+		log.Logger.Warn("hub update rejected, skipping", attributes.ErrorKey, err, "hub_id", hub.Id)
+		return nil
+	}
+	return errors.Join(fmt.Errorf("%s", errMsg), err)
+}
+
+// isStaleHubDeviceError matches the device repository's answers for device ids it does not know.
+func isStaleHubDeviceError(err error) bool {
+	msg := err.Error()
+	return strings.Contains(msg, "unknown device id") || strings.Contains(msg, "not all device ids found")
 }
 
 func GetHubEUI(hub *models.Hub) *string {

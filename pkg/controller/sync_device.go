@@ -22,6 +22,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -44,6 +45,14 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
+
+var devEuiRegex = regexp.MustCompile("^[0-9a-fA-F]{16}$")
+
+// isDevEui reports whether id is a LoRaWAN DevEUI (16 hex characters); the
+// delete topic also carries devices of other protocols, which ChirpStack rejects.
+func isDevEui(id string) bool {
+	return devEuiRegex.MatchString(id)
+}
 
 func (c *Controller) SyncDevice(ctx context.Context, platformDevice *models.ExtendedDevice) error {
 	// ensure localId is lowercase, as chirpstack transforms it toLower and we wouldn't find the device anymore on events (platformDevice.LocalId is case-sensitive)
@@ -410,45 +419,7 @@ func (c *Controller) setupEventSyncDevice(ctx context.Context) error {
 		case model.DeleteCommand:
 			ctx2, cf := context.WithTimeout(ctx, 10*time.Second)
 			defer cf()
-			log.Logger.Debug("deleting device", "device_id", command.Device.Id, "local_id", command.Device.LocalId)
-			chirpDevice, err := c.chirpDevice.Get(ctx2, &api.GetDeviceRequest{
-				DevEui: command.Device.LocalId,
-			})
-			// if device not found, nothing to do
-			if err != nil && status.Code(err) == codes.NotFound {
-				return nil
-			} else if err != nil {
-				return err
-			}
-
-			// get user info
-			user, err := c.gocloakClient.GetUserByID(ctx2, c.accessToken(), "master", command.Device.OwnerId)
-			if err != nil {
-				return err
-			}
-			if user.Email == nil || *user.Email == "" {
-				// user has no email, cannot determine tenant
-				return nil
-			}
-			tenant, err := c.getOrCreateChirpstackTenantId(ctx2, *user.Email, command.Device.OwnerId)
-			if err != nil {
-				return err
-			}
-			applicationId, err := c.getOrCreateChirpstackAppId(ctx2, tenant)
-			if err != nil {
-				return err
-			}
-			if applicationId != chirpDevice.Device.ApplicationId {
-				return nil // device is in different application, do not delete
-			}
-
-			_, err = c.chirpDevice.Delete(ctx2, &api.DeleteDeviceRequest{
-				DevEui: command.Device.LocalId,
-			})
-			if err != nil && status.Code(err) != codes.NotFound {
-				return err
-			}
-			return nil
+			return c.deleteChirpDevice(ctx2, command.Device)
 		default:
 			log.Logger.Warn("unhandeled command on device kafka topic", "command", command.Command)
 			return nil
@@ -551,6 +522,55 @@ func (c *Controller) prepareChirpDevice(ctx context.Context, platformDevice *mod
 	}
 
 	return device, activation, keys, nil
+}
+
+// deleteChirpDevice removes the ChirpStack device of a deleted platform device, if it is one of the connector's.
+func (c *Controller) deleteChirpDevice(ctx context.Context, device models.Device) error {
+	if !isDevEui(device.LocalId) {
+		log.Logger.Debug("skipping delete of device that is not a lorawan device", "device_id", device.Id, "local_id", device.LocalId)
+		return nil
+	}
+	// SyncDevice creates the ChirpStack device under the lowercased local id.
+	devEui := strings.ToLower(device.LocalId)
+	log.Logger.Debug("deleting device", "device_id", device.Id, "local_id", device.LocalId)
+	chirpDevice, err := c.chirpDevice.Get(ctx, &api.GetDeviceRequest{
+		DevEui: devEui,
+	})
+	// if device not found, nothing to do
+	if err != nil && status.Code(err) == codes.NotFound {
+		return nil
+	} else if err != nil {
+		return err
+	}
+
+	// get user info
+	user, err := c.gocloakClient.GetUserByID(ctx, c.accessToken(), "master", device.OwnerId)
+	if err != nil {
+		return err
+	}
+	if user.Email == nil || *user.Email == "" {
+		// user has no email, cannot determine tenant
+		return nil
+	}
+	tenant, err := c.getOrCreateChirpstackTenantId(ctx, *user.Email, device.OwnerId)
+	if err != nil {
+		return err
+	}
+	applicationId, err := c.getOrCreateChirpstackAppId(ctx, tenant)
+	if err != nil {
+		return err
+	}
+	if applicationId != chirpDevice.Device.ApplicationId {
+		return nil // device is in different application, do not delete
+	}
+
+	_, err = c.chirpDevice.Delete(ctx, &api.DeleteDeviceRequest{
+		DevEui: devEui,
+	})
+	if err != nil && status.Code(err) != codes.NotFound {
+		return err
+	}
+	return nil
 }
 
 func deviceTypeManagedByLorawanPlatformConnector(dt models.DeviceType) bool {

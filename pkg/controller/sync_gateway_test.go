@@ -19,6 +19,7 @@ package controller
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -78,6 +79,16 @@ type fakeHubRepo struct {
 
 func (f fakeHubRepo) ListHubs(_ string, _ device_repo.HubListOptions) ([]models.Hub, error, int) {
 	return f.hubs, nil, http.StatusOK
+}
+
+type fakeSetHubRepo struct {
+	device_repo_client.Interface
+	err  error
+	code int
+}
+
+func (f fakeSetHubRepo) SetHub(_ string, hub models.Hub, _ device_repo_client.HubUpdateOptions) (models.Hub, error, int) {
+	return hub, f.err, f.code
 }
 
 // fakeKeycloakUserByID knows owner-a with the email of tenant-a, answers 404
@@ -146,5 +157,36 @@ func TestSyncAllGatewaysReportsFailedGateway(t *testing.T) {
 	}
 	if err := c.SyncAllGateways(); err == nil {
 		t.Error("expected the failed keycloak lookup of owner-b to be reported")
+	}
+}
+
+// a hub snapshot that still lists a device deleted in the meantime is rejected
+// with 400, which no redelivery can fix
+func TestSetHubSkipsRejectedHub(t *testing.T) {
+	if log.Logger == nil {
+		log.Logger = slog.New(slog.DiscardHandler)
+	}
+	for _, test := range []struct {
+		code    int
+		msg     string
+		wantErr bool
+	}{
+		{http.StatusBadRequest, "unexpected statuscode 400: unknown device id: urn:infai:ses:device:x", false},
+		{http.StatusBadRequest, "unexpected statuscode 400: not all device ids found", false},
+		{http.StatusBadRequest, "unexpected statuscode 400: invalid attribute", true},
+		{http.StatusInternalServerError, "unexpected statuscode 500: unknown device id", true},
+	} {
+		c := &Controller{
+			deviceRepo: fakeSetHubRepo{err: errors.New(test.msg), code: test.code},
+			jwt:        &gocloak.JWT{AccessToken: "token"},
+		}
+		err := c.setHub(&models.Hub{Id: "hub"}, "unable to update hub")
+		if (err != nil) != test.wantErr {
+			t.Errorf("%d %q: wantErr=%v, got %v", test.code, test.msg, test.wantErr, err)
+		}
+	}
+	c := &Controller{deviceRepo: fakeSetHubRepo{code: http.StatusOK}, jwt: &gocloak.JWT{AccessToken: "token"}}
+	if err := c.setHub(&models.Hub{}, "x"); err != nil {
+		t.Error(err)
 	}
 }
