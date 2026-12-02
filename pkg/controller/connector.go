@@ -32,9 +32,12 @@ func (c *Controller) initConnector(ctx context.Context, config configuration.Con
 	connector, err := platform_connector_lib.New(platform_connector_lib.Config{
 		EventTimeProvider: provideEventTime,
 
+		// FatalKafkaError is off: a failed write answers chirpstack with a 500 for
+		// that one uplink, while a crash would fail the uplinks of every device
+		// until the broker is back (SNRGY-4698)
 		KafkaUrl:           config.KafkaBootstrap,
 		KafkaGroupName:     "lorawan-platform-connector",
-		FatalKafkaError:    true,
+		FatalKafkaError:    false,
 		Protocol:           "lorawan",
 		KafkaResponseTopic: "response",
 
