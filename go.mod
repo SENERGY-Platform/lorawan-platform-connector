@@ -9,7 +9,7 @@ require (
 	github.com/SENERGY-Platform/go-env-loader v0.5.4
 	github.com/SENERGY-Platform/go-service-base/struct-logger v0.8.2
 	github.com/SENERGY-Platform/models/go v0.0.0-20261124133222-4fa8ec1f8523
-	github.com/SENERGY-Platform/platform-connector-lib v0.0.0-20261201110531-5ab657f248b1
+	github.com/SENERGY-Platform/platform-connector-lib v0.0.0-20261202095957-931d8f56c675
 	github.com/SENERGY-Platform/service-commons v0.0.0-20261201094949-965e4db3037c
 	github.com/chirpstack/chirpstack/api/go/v4 v4.20.2
 	github.com/gin-contrib/requestid v1.0.10
