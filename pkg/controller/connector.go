@@ -41,7 +41,6 @@ func (c *Controller) initConnector(ctx context.Context, config configuration.Con
 		Protocol:           "lorawan",
 		KafkaResponseTopic: "response",
 
-		DeviceManagerUrl: config.DeviceRepoUrl,
 		DeviceRepoUrl:    config.DeviceRepoUrl,
 		PermissionsV2Url: config.PermissionsV2Url,
 
