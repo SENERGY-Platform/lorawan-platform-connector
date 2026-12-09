@@ -47,6 +47,7 @@ func (c *Controller) initConnector(ctx context.Context, config configuration.Con
 
 		AuthClientId:             config.KeycloakClientId,
 		AuthClientSecret:         config.KeycloakClientSecret,
+		AuthAssertionKeys:        config.KeycloakAssertionKeys,
 		AuthExpirationTimeBuffer: 10,
 		AuthEndpoint:             strings.TrimSuffix(config.KeycloakUrl, "/auth"),
 

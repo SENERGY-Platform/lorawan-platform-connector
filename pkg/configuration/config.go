@@ -23,6 +23,7 @@ type Config struct {
 	KeycloakUrl              string          `env_var:"KEYCLOAK_URL"`
 	KeycloakClientId         string          `env_var:"KEYCLOAK_CLIENT_ID"`
 	KeycloakClientSecret     string          `env_var:"KEYCLOAK_CLIENT_SECRET"`
+	KeycloakAssertionKeys    string          `env_var:"KEYCLOAK_ASSERTION_KEYS"`
 	LogLevel                 string          `env_var:"LOG_LEVEL"`
 	LogHandler               string          `env_var:"LOG_HANDLER"`
 	ServerPort               uint            `env_var:"SERVER_PORT"`
