@@ -44,4 +44,6 @@ type Config struct {
 	RedisUrl                 string          `env_var:"REDIS_URL"`
 	DisableSync              bool            `env_var:"DISABLE_SYNC"`
 	UpdateTenants            bool            `env_var:"UPDATE_TENANTS"`
+	// accepts a structure with the placeholder "*" as sub content variable, which other platform components do not support
+	ValidateAllowStructureWildcard bool `env_var:"VALIDATE_ALLOW_STRUCTURE_WILDCARD"`
 }

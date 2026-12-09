@@ -57,9 +57,10 @@ func (c *Controller) initConnector(ctx context.Context, config configuration.Con
 		TokenCacheUrl:        []string{config.MemcachedUrl},
 		Debug:                config.LogLevel == "debug",
 
-		Validate:                  true,
-		ValidateAllowUnknownField: true,
-		ValidateAllowMissingField: true,
+		Validate:                       true,
+		ValidateAllowUnknownField:      true,
+		ValidateAllowMissingField:      true,
+		ValidateAllowStructureWildcard: config.ValidateAllowStructureWildcard,
 
 		CharacteristicExpiration: 60,
 		PartitionsNum:            1,
