@@ -30,7 +30,7 @@ import (
 	"google.golang.org/protobuf/types/known/structpb"
 )
 
-func (c *Controller) HandleCommand(deviceId string, deviceLocalId string, serviceId string, serviceLocalId string, requestMsg platform_connector_lib.CommandRequestMsg) (responseMsg platform_connector_lib.CommandResponseMsg, qos platform_connector_lib.Qos, err error) {
+func (c *Controller) HandleCommand(ctx context.Context, deviceId string, deviceLocalId string, serviceId string, serviceLocalId string, requestMsg platform_connector_lib.CommandRequestMsg) (responseMsg platform_connector_lib.CommandResponseMsg, qos platform_connector_lib.Qos, err error) {
 	serviceLocalIdUint, err := strconv.ParseUint(serviceLocalId, 10, 32)
 	if err != nil {
 		return nil, platform_connector_lib.SyncIdempotent, errors.Join(fmt.Errorf("unable to parse service local id into uint: %s", serviceId), err)
@@ -53,7 +53,7 @@ func (c *Controller) HandleCommand(deviceId string, deviceLocalId string, servic
 		return nil, platform_connector_lib.SyncIdempotent, errors.Join(fmt.Errorf("unable to parse request into protobuf: %s", requestMsg), err)
 	}
 
-	ctx, cf := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cf := context.WithTimeout(ctx, 10*time.Second)
 	defer cf()
 	resp, err := c.chirpDevice.Enqueue(ctx, &api.EnqueueDeviceQueueItemRequest{
 		QueueItem: &api.DeviceQueueItem{
