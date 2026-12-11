@@ -185,9 +185,7 @@ func (c *Controller) ensureSyncedService(dt models.DeviceType, localServiceId st
 }
 
 func (c *Controller) setupEventSyncDeviceProfile(ctx context.Context) error {
-	rdb := redis.NewClient(&redis.Options{
-		Addr: c.config.RedisUrl,
-	})
+	rdb := newRedisClient(c.config)
 	// use "$" to only read new entries that arrive after connecting
 	lastID := "$"
 

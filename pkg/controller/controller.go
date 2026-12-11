@@ -83,9 +83,7 @@ func New(config configuration.Config, ctx context.Context) (*Controller, error) 
 	}
 
 	// create redis client
-	rdb := redis.NewClient(&redis.Options{
-		Addr: config.RedisUrl,
-	})
+	rdb := newRedisClient(config)
 
 	// create controller
 	controller := &Controller{
@@ -163,4 +161,12 @@ func (c *Controller) accessToken() string {
 	c.jwtMux.RLock()
 	defer c.jwtMux.RUnlock()
 	return c.jwt.AccessToken
+}
+
+// newRedisClient connects to the Redis of ChirpStack, with a password if one is set.
+func newRedisClient(config configuration.Config) *redis.Client {
+	return redis.NewClient(&redis.Options{
+		Addr:     config.RedisUrl,
+		Password: config.RedisPassword,
+	})
 }

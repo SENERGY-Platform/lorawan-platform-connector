@@ -42,6 +42,7 @@ type Config struct {
 	BatteryAspectId          string          `env_var:"BATTERY_ASPECT_ID"`
 	DeviceClassId            string          `env_var:"DEVICE_CLASS_ID"`
 	RedisUrl                 string          `env_var:"REDIS_URL"`
+	RedisPassword            string          `env_var:"REDIS_PASSWORD"` // empty: Redis without a password
 	DisableSync              bool            `env_var:"DISABLE_SYNC"`
 	UpdateTenants            bool            `env_var:"UPDATE_TENANTS"`
 	// accepts a structure with the placeholder "*" as sub content variable, which other platform components do not support
