@@ -12,12 +12,12 @@ require (
 	github.com/SENERGY-Platform/platform-connector-lib v0.0.0-20261210112444-c432a896444a
 	github.com/SENERGY-Platform/service-commons v0.0.0-20261209082138-e19d6c29eeec
 	github.com/chirpstack/chirpstack/api/go/v4 v4.20.2
-	github.com/gin-contrib/requestid v1.0.10
+	github.com/gin-contrib/requestid v1.0.11
 	github.com/gin-gonic/gin v1.12.0
 	github.com/go-redis/redis/v8 v8.11.5
 	github.com/segmentio/kafka-go v0.4.51
 	github.com/swaggo/swag v1.16.6
-	google.golang.org/grpc v1.85.0
+	google.golang.org/grpc v1.86.0
 	google.golang.org/protobuf v1.36.12
 )
 
@@ -125,10 +125,10 @@ require (
 	go.opentelemetry.io/proto/otlp v1.11.1 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	golang.org/x/arch v0.33.0 // indirect
-	golang.org/x/crypto v0.59.0 // indirect
+	golang.org/x/crypto v0.60.0 // indirect
 	golang.org/x/exp v0.0.0-20261128033645-f63ec7c7eed0 // indirect
 	golang.org/x/mod v0.43.0 // indirect
-	golang.org/x/net v0.63.0 // indirect
+	golang.org/x/net v0.64.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
